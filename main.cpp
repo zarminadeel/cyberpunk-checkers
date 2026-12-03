@@ -3,10 +3,10 @@ using namespace std;
 int const row=8;
 int const col=8;
 char board[row][col];
-struct board {
-    char player_1[20];
-    char player_2[20];
-};
+// struct board {
+//     char player_1[20];
+//     char player_2[20];
+// };
 void initboard() {
     for (int r=0; r<row; r++) {
         for (int c=0; c<col; c++) {
@@ -60,7 +60,7 @@ void displayPieceCount(char brd[][8]) {
     cout<<"Player1 piece count: "<<blackCount<<" Player2 piece count: "<<whiteCount<<endl;
 }
 
-bool isDarkSquare(char brd[][8], int x, int y) {
+bool isDarkSquare(char x, int y) {
     if (x == 'a' || x == 'c' || x == 'e' || x == 'g') {
         if (y % 2 != 0) {
             return true;
@@ -74,14 +74,59 @@ bool isDarkSquare(char brd[][8], int x, int y) {
     return false;
 }
 
-bool isVaildSquare(char brd[][8], int x, int y) {
-    if ((x == 'a' || x == 'b' || x == 'c' || x == 'd' || x == 'e' || x == 'f' || x == 'g' || x == 'h')&&(y == 1 || y == 2 || y == 3 || y == 4 || y == 5 || y == 6 || y == 7 || y == 8)) {
+bool isValidSquare(char x, int y) {
+    if (x >= 'a' && x <= 'h' && y >= 1 && y <= 8) {
         return true;
     }
     return false;
 }
 
-void convertSquare(char brd[][8], int x, int y) {
+void convertSquare(char brd[][8], char &x, int &y) {
+    y = y -1;
+    if (x == 'a') {
+        x = 0;
+    }
+    if (x == 'b') {
+        x = 1;
+    }
+    if (x == 'c') {
+        x = 2;
+    }
+    if (x == 'd') {
+        x = 3;
+    }
+    if (x == 'e') {
+        x = 4;
+    }
+    if (x == 'f') {
+        x = 5;
+    }
+    if (x == 'g') {
+        x = 6;
+    }
+    if (x == 'h') {
+        x = 7;
+    }
+}
+void getMove(char &move_x, int &move_y) {
+    char x; int y;
+
+    cout<<"select piece to move: ";
+    cin>>x>>y;
+    cout<<"select move: ";
+    cin>>move_x>>move_y;
+
+    // add player1, 2 conditions like if board[][] == w and selected is not white or invalid then repeat
+}
+
+
+bool isOwnPiece(char x, int y) {
+    //player1 is always white
+    //player2 is always black
+    convertSquare(board, x, y);
+    int indexX = static_cast<int>(x) ;
+    char checkChar = board[indexX][y];
+
 
 }
 
