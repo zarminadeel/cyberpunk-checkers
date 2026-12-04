@@ -112,34 +112,6 @@ bool isValidSquare(char x, int y) {
     return false;
 }
 
-void convertSquare(char brd[][8], char &x, int &y) {
-    y = y -1;
-    if (x == 'a') {
-        x = 0;
-    }
-    if (x == 'b') {
-        x = 1;
-    }
-    if (x == 'c') {
-        x = 2;
-    }
-    if (x == 'd') {
-        x = 3;
-    }
-    if (x == 'e') {
-        x = 4;
-    }
-    if (x == 'f') {
-        x = 5;
-    }
-    if (x == 'g') {
-        x = 6;
-    }
-    if (x == 'h') {
-        x = 7;
-    }
-}
-
 void convertSquare(char x, int y, int &indexX, int &indexY) {
     indexY = y - 1;
     if (x == 'a') {
@@ -253,8 +225,8 @@ void displayCaptures(Move captures[], int count) {
     char destinationx; int destinationy;
     cout<<count<<" capture moves found"<<endl;
     for (int i = 0; i < count; i++) {
-        positionX = captures[count].fromRow ;
-        positionY = captures[count].fromCol;
+        positionX = captures[i].fromRow ;
+        positionY = captures[i].fromCol;
         if (positionX == 0) {
             piecex = 'a';
         }
@@ -279,11 +251,11 @@ void displayCaptures(Move captures[], int count) {
         if (positionX == 7) {
             piecex = 'h';
         }
-        piecey = positionX - 1;
+        piecey = positionY + 1;
         cout <<"piece: "<<piecex<<piecey<<endl;
-        positionX = captures[count].toRow ;
-        positionY = captures[count].toCol;
-        destinationy = positionY - 1;
+        positionX = captures[i].toRow ;
+        positionY = captures[i].toCol;
+        destinationy = positionY + 1;
         if (positionX == 0) {
             destinationx = 'a';
         }
