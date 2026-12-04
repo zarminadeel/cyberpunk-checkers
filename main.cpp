@@ -284,9 +284,53 @@ void displayCaptures(Move captures[], int count) {
     }
 }
 
+bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer) {
 
 
 
+
+
+
+}
+
+
+bool isMandatoryCapture(Move captures[], int count, int fromRow, int fromCol, int toRow, int toCol) {
+
+
+
+
+
+}
+
+
+int countPieces(char currentPlayer) {
+
+
+
+
+
+
+}
+
+bool isGameOver(char &winner)
+{
+    int blackCount = countPieces('b');
+    int whiteCount = countPieces('w');
+
+    if (blackCount == 0)
+    {
+        winner = 'w';
+        return true;
+    }
+
+    if (whiteCount == 0)
+    {
+        winner = 'b';
+        return true;
+    }
+
+    return false;
+}
 
 
 int main() {
