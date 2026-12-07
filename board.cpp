@@ -43,7 +43,7 @@ void printboard() {
         cout<<endl;
     }
 }
-int main() {
+int cmain() {
     initboard();
     printboard();
 
