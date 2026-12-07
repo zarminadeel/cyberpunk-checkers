@@ -1,4 +1,4 @@
-//checkers
+//checkers board game
 #include <iostream>
 using namespace std;
 int const row=8;
