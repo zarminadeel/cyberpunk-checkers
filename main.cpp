@@ -1,3 +1,4 @@
+//checkers
 #include <iostream>
 using namespace std;
 int const row=8;
