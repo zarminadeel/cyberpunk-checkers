@@ -285,31 +285,62 @@ void displayCaptures(Move captures[], int count) {
 }
 
 bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer) {
+    // function written by sara
+    int direction = (currentPlayer == 'b') ? 1 : -1;
+    char opponent = (currentPlayer == 'b') ? 'w' : 'b';
 
+    int rowDiff = toRow - fromRow;
+    int colDiff = toCol - fromCol;
 
+    if (rowDiff == direction && (colDiff == 1 || colDiff == -1)) {
+        if (board[toRow][toCol] == '.') {
+            board[toRow][toCol] = currentPlayer;
+            board[fromRow][fromCol] = '.';
+            return true;
+        }
+    }
 
+    if (rowDiff == direction * 2 && (colDiff == 2 || colDiff == -2)) {
+        int midRow = (fromRow + toRow) / 2;
+        int midCol = (fromCol + toCol) / 2;
 
+        if (board[midRow][midCol] == opponent && board[toRow][toCol] == '.') {
+            board[toRow][toCol] = currentPlayer;
+            board[fromRow][fromCol] = '.';
+            board[midRow][midCol] = '.';
+            return true;
+        }
+    }
 
-
+    return false;
+    // function written by sara
 }
 
 
 bool isMandatoryCapture(Move captures[], int count, int fromRow, int fromCol, int toRow, int toCol) {
-
-
-
-
-
+    // function written by sara
+    for (int i = 0; i < count; i++) {
+        if (captures[i].fromRow == fromRow &&captures[i].fromCol == fromCol &&captures[i].toRow == toRow &&captures[i].toCol == toCol) {
+            return true;
+        }
+    }
+    return false;
+    // function written by sara
 }
 
 
 int countPieces(char currentPlayer) {
-
-
-
-
-
-
+    // function written by sara
+    int count = 0;
+    for (int r = 0; r < row; r++) {
+        for (int c = 0; c < col; c++) {
+            if (board[r][c] == currentPlayer) {
+                count++;
+            }
+        }
+    }
+    return count;
+    // function written by sara
 }
 
 bool isGameOver(char &winner)
