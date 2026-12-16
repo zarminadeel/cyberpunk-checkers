@@ -1,5 +1,9 @@
 //checkers board game
 #include <iostream>
+#include <fstream>
+#include <string>
+#include <cstdlib>
+#include <cctype>
 using namespace std;
 int const row=8;
 int const col=8;
@@ -15,13 +19,21 @@ struct Move {
 };
 
 
+int quietMoves = 0; // count moves for draw detection
+
+bool returnToMenu = false;
+bool resigned = false; //true if a player wants to quit
+char resignationWinner = ' '; // stores b/w for a player if they want to quit the game
+
 void initboard();
 void printboard();
 void displayPieceCount(char brd[][8]);
 bool isDarkSquare(char x, int y);
 bool isValidSquare(char x, int y);
 void convertSquare(char x, int y, int &indexX, int &indexY);
+bool isPieceOfPlayer(char piece, char currentPlayer);
 bool isOwnPiece(char x, int y, char currentPlayer);
+bool isPromotionMove(char piece, int toRow);
 int findCaptures(char currentPlayer, Move captures[]);
 void displayCaptures(Move captures[], int count);
 bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer);
@@ -39,29 +51,37 @@ void initboard() {
     }
     for (int r=0; r<3; r++) {
         for (int c=0; c<col; c++) {
-            if ((r+c)%2==1) {
-                board[r][c]='b';
-            }
-        }
-    }
-    for (int r=5; r<row; r++) {
-        for (int c=0; c<col; c++) {
             if((r+c)%2==1) {
                 board[r][c]='w';
             }
         }
     }
+    for (int r=5; r<row; r++) {
+        for (int c=0; c<col; c++) {
+            if ((r+c)%2==1) {
+                board[r][c]='b';
+            }
+        }
+    }
+    player = 'b';
+    quietMoves = 0;
 }
 void printboard() {
     system("cls");
     cout<<"  ";
-    for (int c=0; c<row; c++) {
-        cout<<c+1<<" ";
+    char alpha = 'a';
+    for (int c=0; c<col; c++) {
+        cout<<char(alpha + c)<<" ";
+    }
+    cout<<endl;
+    cout<<"  ";
+    for (int b=0; b<col; b++) {
+        cout<<"--";
     }
     cout<<endl;
     for (int r=0; r<row; r++) {
-        cout<<char('a'+r)<<"|";
-        for (int c=0; c<col; c++) {
+        cout<<r<<"|";
+        for (int c=col; c > 0; c++) {
             cout<<board[r][c]<<" ";
         }
         cout<<endl;
@@ -83,19 +103,8 @@ void displayPieceCount(char brd[][8]) {
     }
     cout<<"Player1 piece count: "<<blackCount<<" Player2 piece count: "<<whiteCount<<endl;
 }
-
+// in all function parameters 'x' is row and 'y' is col.
 bool isDarkSquare(char x, int y) {
-    // if (x == 'a' || x == 'c' || x == 'e' || x == 'g') {
-    //     if (y % 2 != 0) {
-    //         return false;
-    //     }
-    // }
-    // if (x == 'b' || x == 'd' || x == 'f' || x == 'h') {
-    //     if (y % 2 == 0) {
-    //         return false;
-    //     }
-    // }
-    // return true;
     int indexX = x - 'a';
     int indexY = y - 1;
 
@@ -140,11 +149,21 @@ void convertSquare(char x, int y, int &indexX, int &indexY) {
         indexX = 7;
     }
 }
+bool isPieceOfPlayer(char piece, char currentPlayer) {
+    if (currentPlayer == 'b') return piece == 'b' || piece == 'B';
+    if (currentPlayer == 'w') return piece == 'w' || piece == 'W';
+    return false;
+}
 
 bool isOwnPiece(char x, int y, char currentPlayer) {
     int indexX; int indexY;
-    convertSquare(x,y,indexX,indexY);
-    if (currentPlayer == board[indexX][indexY]) {
+    if (!isValidSquare(x, y)) return false;
+    convertSquare(x, y, indexX, indexY);
+    return isPieceOfPlayer(board[indexX][indexY], currentPlayer);
+}
+
+bool isPromotionMove(char piece, int toRow) {
+    if ((piece == 'b' && toRow == 0) || (piece == 'w' && toRow == 7)) {
         return true;
     }
     return false;
@@ -175,11 +194,11 @@ int findCaptures(char currentPlayer, Move captures[]) {
             if (board[i][j] == currentPlayer)
             {
                 // check left
-                oppX = i - 1;
-                oppY = j + direction;
+                oppX = i + direction;
+                oppY = j - 1;
 
-                destinationX = i - 2;
-                destinationY = j + direction * 2;
+                destinationX = i + direction * 2;
+                destinationY = j - 2;
 
                 if (oppX >= 0 && oppX < 8 && oppY >= 0 && oppY < 8 && destinationX >= 0 && destinationX < 8 && destinationY >= 0 && destinationY < 8)
                 {
@@ -195,11 +214,11 @@ int findCaptures(char currentPlayer, Move captures[]) {
                 }
 
                 // check right
-                oppX = i + 1;
-                oppY = j + direction;
+                oppX = i + direction;
+                oppY = j + 1;
 
-                destinationX = i + 2;
-                destinationY = j + direction * 2;
+                destinationX = i + direction * 2;
+                destinationY = j + 2;
 
                 if (oppX >= 0 && oppX < 8 && oppY >= 0 && oppY < 8 && destinationX >= 0 && destinationX < 8 && destinationY >= 0 && destinationY < 8)
                 {
@@ -286,35 +305,110 @@ void displayCaptures(Move captures[], int count) {
 }
 
 bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer) {
-    // function written by sara
-    int direction = (currentPlayer == 'b') ? 1 : -1;
-    char opponent = (currentPlayer == 'b') ? 'w' : 'b';
-
+    if (fromRow < 0 || fromRow >= 8 ||
+        fromCol < 0 || fromCol >= 8 ||
+        toRow < 0 || toRow >= 8 ||
+        toCol < 0 || toCol >= 8)
+    {
+        return false;
+    }
+    char piece = board[fromRow][fromCol];
+    if (currentPlayer == 'b')
+    {
+        if (piece != 'b' && piece != 'B')
+            return false;
+    }
+    else if (currentPlayer == 'w')
+    {
+        if (piece != 'w' && piece != 'W')
+            return false;
+    }
+    else
+    {
+        return false;
+    }
+    if (board[toRow][toCol] != '.')
+    {
+        return false;
+    }
     int rowDiff = toRow - fromRow;
     int colDiff = toCol - fromCol;
+    bool isKing = (piece == 'B' || piece == 'W');
 
-    if (rowDiff == direction && (colDiff == 1 || colDiff == -1)) {
-        if (board[toRow][toCol] == '.') {
-            board[toRow][toCol] = currentPlayer;
+    int direction;
+
+    if (currentPlayer == 'b')
+        direction = 1;
+    else
+        direction = -1;
+
+
+    if (rowDiff == 1 || rowDiff == -1)
+    {
+        if (isKing || colDiff == direction)
+        {
+            board[toRow][toCol] = piece;
             board[fromRow][fromCol] = '.';
+
+            // Promote to king
+            if (currentPlayer == 'b' && toCol == 7)
+                board[toRow][toCol] = 'B';
+
+            else if (currentPlayer == 'w' && toCol == 0)
+                board[toRow][toCol] = 'W';
+
             return true;
         }
     }
-
-    if (rowDiff == direction * 2 && (colDiff == 2 || colDiff == -2)) {
+    if ((rowDiff == 2 || rowDiff == -2) &&
+        (colDiff == 2 || colDiff == -2))
+    {
+        if (!isKing && colDiff != direction * 2)
+        {
+            return false;
+        }
         int midRow = (fromRow + toRow) / 2;
         int midCol = (fromCol + toCol) / 2;
 
-        if (board[midRow][midCol] == opponent && board[toRow][toCol] == '.') {
-            board[toRow][toCol] = currentPlayer;
+        char middlePiece = board[midRow][midCol];
+
+        // Check whether the middle square contains an opponent
+        bool isOpponent = false;
+
+        if (currentPlayer == 'b' &&
+            (middlePiece == 'w' || middlePiece == 'W'))
+        {
+            isOpponent = true;
+        }
+
+        if (currentPlayer == 'w' &&
+            (middlePiece == 'b' || middlePiece == 'B'))
+        {
+            isOpponent = true;
+        }
+
+        if (isOpponent)
+        {
+            // Move the piece
+            board[toRow][toCol] = piece;
+
+            // Remove the original piece
             board[fromRow][fromCol] = '.';
+
+            // Remove the captured opponent
             board[midRow][midCol] = '.';
+
+            // Promote to king if it reaches the opposite end
+            if (currentPlayer == 'b' && toCol == 7)
+                board[toRow][toCol] = 'B';
+
+            else if (currentPlayer == 'w' && toCol == 0)
+                board[toRow][toCol] = 'W';
+
             return true;
         }
     }
-
     return false;
-    // function written by sara
 }
 
 
