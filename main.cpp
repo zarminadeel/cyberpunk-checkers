@@ -337,7 +337,6 @@ bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlaye
 
 }
 
-
 bool isMandatoryCapture(Move captures[], int count, int fromRow, int fromCol, int toRow, int toCol) {
     // function written by sara
     for (int i = 0; i < count; i++) {
@@ -348,7 +347,6 @@ bool isMandatoryCapture(Move captures[], int count, int fromRow, int fromCol, in
     return false;
     // function written by sara
 }
-
 
 int countPieces(char currentPlayer) {
     // function written by sara
@@ -399,8 +397,6 @@ bool hasLegalMove(char currentPlayer) {
     }
     return false;
 }
-
-
 
 bool isGameOver(char &winner){
     if (countPieces('b') == 0 || !hasLegalMove('b')) {
@@ -516,7 +512,6 @@ void showHelp() {
 bool playHumanTurn() {
     Move captures[64];
     int captureCount = findCaptures(player, captures);
-
     if (captureCount > 0) {
         cout << "\nMandatory capture! Available captures:\n";
         displayCaptures(captures, captureCount);
@@ -547,7 +542,7 @@ bool playHumanTurn() {
         return false;
     }
 
-    // Read up to 13 squares (enough for a complete capture chain).
+    // Read up to 13 squares (araray)
     string path[13];
     int rows[13], cols[13];
     int pathCount = 0;
@@ -808,7 +803,6 @@ void startGame(bool versusComputer) {
             } else if (returnToMenu || cin.eof()) {
                 gameRunning = false;
             }
-            // Save, undo, and invalid input simply leave the same turn active.
         }
     }
 }
@@ -822,12 +816,10 @@ int main() {
 
     int choice;
     bool exitProgram = false;
-
     do {
         cout << "\n============================\n";
         cout << "       CHECKERS GAME\n";
         cout << "===============================\n";
-
         cout << "1. Two players\n";
         cout << "2. Play against computer\n";
         cout << "3. Load saved game (two players)\n";
@@ -840,14 +832,12 @@ int main() {
                 cout << "\nInput ended. Exiting Checkers. byeeee!\n";
                 break;
             }
-
             cout << "Please enter a number from 1 to 5. :0\n";
             clearInputLine();
             continue;
         }
         clearInputLine();
         switch (choice) {
-
             case 1: {
                 initboard();
                 startGame(false);
@@ -875,7 +865,6 @@ int main() {
                 cout << "Thank you for playing Checkers!\n";
                 exitProgram = true;
                 break;
-
             }
             default: {
                 cout << "\nInvalid choice! Select the above choicees.\n";
@@ -884,8 +873,5 @@ int main() {
         }
 
     } while (exitProgram == false);
-
-
     return 0;
-
 }
