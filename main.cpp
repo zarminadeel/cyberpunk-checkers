@@ -35,12 +35,21 @@ bool isPieceOfPlayer(char piece, char currentPlayer);
 bool isOwnPiece(char x, int y, char currentPlayer);
 bool isPromotionMove(char piece, int toRow);
 int findCaptures(char currentPlayer, Move captures[]);
+string squareName(int r, int c);
 void displayCaptures(Move captures[], int count);
 bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer);
 bool isMandatoryCapture(Move captures[], int count, int fromRow, int fromCol, int toRow, int toCol);
 int countPieces(char currentPlayer);
+bool hasCaptureFrom(int r, int c, char currentPlayer);
+bool hasLegalMove(char currentPlayer);
 bool isGameOver(char &winner);
-
+bool saveGame(const string &fileName);
+bool validateLoadedBoard(char loadedBoard[8][8], char loadedPlayer);
+bool loadGame(const string &fileName);
+void restoreTurn(char savedBoard[8][8], char savedPlayer, int savedQuietMoves);
+bool parseSquare(const string &square, int &r, int &c);
+void showHelp();
+void clearInputLine();
 
 int turn = 1; // first turn for player1 has black moves
 void initboard() {
@@ -173,17 +182,21 @@ int findCaptures(char currentPlayer, Move captures[]) {
     int direction = 0;
     int oppX, oppY, destinationX, destinationY;
     int count = 0;
-    char opponent;
+    char opponent, currentKing, opponentKing;
 
     if (currentPlayer == 'b')
     {
         direction = 1;
         opponent = 'w';
+        opponentKing = 'W';
+        currentKing = 'B';
     }
     else
     {
         direction = -1;
         opponent = 'b';
+        opponentKing = 'B';
+        currentKing = 'W';
     }
 
     for (int i = 0; i < 8; i++)
@@ -233,182 +246,119 @@ int findCaptures(char currentPlayer, Move captures[]) {
                     }
                 }
             }
+            if (board[i][j] == currentKing)
+            {
+                // check backward left
+                oppX = i - direction;
+                oppY = j - 1;
+
+                destinationX = i - direction * 2;
+                destinationY = j - 2;
+
+                if (oppX >= 0 && oppX < 8 && oppY >= 0 && oppY < 8 && destinationX >= 0 && destinationX < 8 && destinationY >= 0 && destinationY < 8)
+                {
+                    if ((board[oppX][oppY] == opponent || board[oppX][oppY] == opponentKing) && board[destinationX][destinationY] == '.')
+                    {
+                        captures[count].fromCol = j;
+                        captures[count].fromRow = i;
+                        captures[count].toCol = destinationY;
+                        captures[count].toRow = destinationX;
+
+                        count++;
+                    }
+                }
+
+                // check backward right
+                oppX = i - direction;
+                oppY = j + 1;
+
+                destinationX = i - direction * 2;
+                destinationY = j + 2;
+
+                if (oppX >= 0 && oppX < 8 && oppY >= 0 && oppY < 8 && destinationX >= 0 && destinationX < 8 && destinationY >= 0 && destinationY < 8)
+                {
+                    if ((board[oppX][oppY] == opponent || board[oppX][oppY] == opponentKing) && board[destinationX][destinationY] == '.')
+                    {
+                        captures[count].fromCol = j;
+                        captures[count].fromRow = i;
+                        captures[count].toCol = destinationY;
+                        captures[count].toRow = destinationX;
+
+                        count++;
+                    }
+                }
+            }
         }
     }
 
     return count;
 }
+string squareName(int r, int c) {
+    string result;
+    result += char('a' + c);
+    result += char('0' + (8 - r));
+    return result;
+}
 
 void displayCaptures(Move captures[], int count) {
-    char piecex; int piecey;
-    int positionX, positionY;
-    char destinationx; int destinationy;
-    cout<<count<<" capture moves found"<<endl;
+    cout << count << " capture move(s) available:\n";
     for (int i = 0; i < count; i++) {
-        positionX = captures[i].fromRow ;
-        positionY = captures[i].fromCol;
-        if (positionX == 0) {
-            piecex = 'a';
-        }
-        if (positionX == 1) {
-            piecex = 'b';
-        }
-        if (positionX == 2) {
-            piecex = 'c';
-        }
-        if (positionX == 3) {
-            piecex = 'd';
-        }
-        if (positionX == 4) {
-            piecex = 'e';
-        }
-        if (positionX == 5) {
-            piecex = 'f';
-        }
-        if (positionX == 6) {
-            piecex = 'g';
-        }
-        if (positionX == 7) {
-            piecex = 'h';
-        }
-        piecey = positionY + 1;
-        cout <<"piece: "<<piecex<<piecey<<endl;
-        positionX = captures[i].toRow ;
-        positionY = captures[i].toCol;
-        destinationy = positionY + 1;
-        if (positionX == 0) {
-            destinationx = 'a';
-        }
-        if (positionX == 1) {
-            destinationx = 'b';
-        }
-        if (positionX == 2) {
-            destinationx = 'c';
-        }
-        if (positionX == 3) {
-            destinationx = 'd';
-        }
-        if (positionX == 4) {
-            destinationx = 'e';
-        }
-        if (positionX == 5) {
-            destinationx = 'f';
-        }
-        if (positionX == 6) {
-            destinationx = 'g';
-        }
-        if (positionX == 7) {
-            destinationx = 'h';
-        }
-        cout <<"move: "<<destinationx<<destinationy<<endl;
+        cout << "  " << squareName(captures[i].fromRow, captures[i].fromCol)
+             << " -> " << squareName(captures[i].toRow, captures[i].toCol) << "\n";
     }
 }
 
 bool movePiece(int fromRow, int fromCol, int toRow, int toCol, char currentPlayer) {
-    if (fromRow < 0 || fromRow >= 8 ||
-        fromCol < 0 || fromCol >= 8 ||
-        toRow < 0 || toRow >= 8 ||
-        toCol < 0 || toCol >= 8)
-    {
-        return false;
-    }
+    if (fromRow < 0 || fromRow >= 8 || fromCol < 0 || fromCol >= 8 || toRow < 0 || toRow >= 8 || toCol < 0 || toCol >= 8) return false;
     char piece = board[fromRow][fromCol];
-    if (currentPlayer == 'b')
-    {
-        if (piece != 'b' && piece != 'B')
-            return false;
-    }
-    else if (currentPlayer == 'w')
-    {
-        if (piece != 'w' && piece != 'W')
-            return false;
-    }
-    else
-    {
-        return false;
-    }
-    if (board[toRow][toCol] != '.')
-    {
-        return false;
-    }
+    if (!isPieceOfPlayer(piece, currentPlayer)) return false;
+    if (board[toRow][toCol] != '.') return false;
     int rowDiff = toRow - fromRow;
     int colDiff = toCol - fromCol;
+    if (abs(rowDiff) != abs(colDiff)) return false;
     bool isKing = (piece == 'B' || piece == 'W');
+    int direction = (currentPlayer == 'b') ? -1 : 1;
 
-    int direction;
+    // normal move
+    if (abs(rowDiff) == 1) {
+        if (abs(colDiff) != 1) return false;
+        if (!isKing && rowDiff != direction) return false;
 
-    if (currentPlayer == 'b')
-        direction = 1;
-    else
-        direction = -1;
+        board[toRow][toCol] = piece;
+        board[fromRow][fromCol] = '.';
 
-
-    if (rowDiff == 1 || rowDiff == -1)
-    {
-        if (isKing || colDiff == direction)
-        {
-            board[toRow][toCol] = piece;
-            board[fromRow][fromCol] = '.';
-
-            // Promote to king
-            if (currentPlayer == 'b' && toCol == 7)
-                board[toRow][toCol] = 'B';
-
-            else if (currentPlayer == 'w' && toCol == 0)
-                board[toRow][toCol] = 'W';
-
-            return true;
+        if (isPromotionMove(piece, toRow)) {
+            board[toRow][toCol] = (currentPlayer == 'b') ? 'B' : 'W';
         }
+        return true;
     }
-    if ((rowDiff == 2 || rowDiff == -2) &&
-        (colDiff == 2 || colDiff == -2))
-    {
-        if (!isKing && colDiff != direction * 2)
-        {
-            return false;
-        }
+
+    // capture move
+    if (abs(rowDiff) == 2) {
+        if (abs(colDiff) != 2) return false;
+        if (!isKing && rowDiff != direction * 2) return false;
+
         int midRow = (fromRow + toRow) / 2;
         int midCol = (fromCol + toCol) / 2;
-
         char middlePiece = board[midRow][midCol];
 
-        // Check whether the middle square contains an opponent
-        bool isOpponent = false;
+        bool opponent = (currentPlayer == 'b')
+            ? (middlePiece == 'w' || middlePiece == 'W')
+            : (middlePiece == 'b' || middlePiece == 'B');
 
-        if (currentPlayer == 'b' &&
-            (middlePiece == 'w' || middlePiece == 'W'))
-        {
-            isOpponent = true;
+        if (!opponent) return false;
+
+        board[toRow][toCol] = piece;
+        board[fromRow][fromCol] = '.';
+        board[midRow][midCol] = '.';
+
+        if (isPromotionMove(piece, toRow)) {
+            board[toRow][toCol] = (currentPlayer == 'b') ? 'B' : 'W';
         }
-
-        if (currentPlayer == 'w' &&
-            (middlePiece == 'b' || middlePiece == 'B'))
-        {
-            isOpponent = true;
-        }
-
-        if (isOpponent)
-        {
-            // Move the piece
-            board[toRow][toCol] = piece;
-
-            // Remove the original piece
-            board[fromRow][fromCol] = '.';
-
-            // Remove the captured opponent
-            board[midRow][midCol] = '.';
-
-            // Promote to king if it reaches the opposite end
-            if (currentPlayer == 'b' && toCol == 7)
-                board[toRow][toCol] = 'B';
-
-            else if (currentPlayer == 'w' && toCol == 0)
-                board[toRow][toCol] = 'W';
-
-            return true;
-        }
+        return true;
     }
     return false;
+
 }
 
 
@@ -438,26 +388,161 @@ int countPieces(char currentPlayer) {
     // function written by sara
 }
 
-bool isGameOver(char &winner)
-{
-    int blackCount = countPieces('b');
-    int whiteCount = countPieces('w');
-
-    if (blackCount == 0)
-    {
-        winner = 'w';
-        return true;
+bool hasCaptureFrom(int r, int c, char currentPlayer) {
+    Move captures[64]; // arra of move to store 64 possiable capture moves.
+    int count = findCaptures(currentPlayer, captures);
+    for (int i = 0; i < count; i++) {
+        if (captures[i].fromRow == r && captures[i].fromCol == c) return true;
     }
-
-    if (whiteCount == 0)
-    {
-        winner = 'b';
-        return true;
-    }
-
     return false;
 }
 
+bool hasLegalMove(char currentPlayer) {
+    Move captures[64];
+    if (findCaptures(currentPlayer, captures) > 0) return true;
+
+    int directions[4][2] = {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+    for (int r = 0; r < 8; r++) {
+        for (int c = 0; c < 8; c++) {
+            char piece = board[r][c];
+            if (!isPieceOfPlayer(piece, currentPlayer)) continue;
+
+            bool king = (piece == 'B' || piece == 'W');
+            for (int d = 0; d < 4; d++) {
+                int dr = directions[d][0];
+                int dc = directions[d][1];
+                if (!king) {
+                    if (currentPlayer == 'b' && dr != -1) continue;
+                    if (currentPlayer == 'w' && dr != 1) continue;
+                }
+                int nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 &&
+                    board[nr][nc] == '.') return true;
+            }
+        }
+    }
+    return false;
+}
+
+
+
+bool isGameOver(char &winner){
+    if (countPieces('b') == 0 || !hasLegalMove('b')) {
+        winner = 'w';
+        return true;
+    }
+    if (countPieces('w') == 0 || !hasLegalMove('w')) {
+        winner = 'b';
+        return true;
+    }
+    return false;
+}
+
+bool saveGame(const string &fileName) {
+    ofstream out(fileName.c_str());
+    if (!out) return false;
+
+    out << player << " " << quietMoves << "\n";
+    for (int r = 0; r < 8; r++) {
+        for (int c = 0; c < 8; c++)
+            out << ((board[r][c] == ' ') ? '#' : board[r][c]);
+        out << "\n";
+    }
+    return true;
+}
+
+bool validateLoadedBoard(char loadedBoard[8][8], char loadedPlayer) {
+    if (loadedPlayer != 'b' && loadedPlayer != 'w') return false;
+    int blackCount = 0, whiteCount = 0;
+
+    for (int r = 0; r < 8; r++) {
+        for (int c = 0; c < 8; c++) {
+            char p = loadedBoard[r][c];
+            if ((r + c) % 2 == 0) {
+                if (p != ' ') return false;
+            } else {
+                if (p != '.' && p != 'b' && p != 'B' && p != 'w' && p != 'W')
+                    return false;
+            }
+            if (p == 'b' || p == 'B') blackCount++;
+            if (p == 'w' || p == 'W') whiteCount++;
+        }
+    }
+    return blackCount <= 12 && whiteCount <= 12;
+}
+
+bool loadGame(const string &fileName) {
+    ifstream in(fileName.c_str());
+    if (!in) return false;
+
+    char loadedPlayer;
+    int loadedQuietMoves;
+    char loadedBoard[8][8];
+
+    if (!(in >> loadedPlayer >> loadedQuietMoves)) return false;
+    if (loadedQuietMoves < 0 || loadedQuietMoves > 80) return false;
+
+    for (int r = 0; r < 8; r++) {
+        string line;
+        if (!(in >> line) || line.length() != 8) return false;
+        for (int c = 0; c < 8; c++)
+            loadedBoard[r][c] = (line[c] == '#') ? ' ' : line[c];
+    }
+
+    if (!validateLoadedBoard(loadedBoard, loadedPlayer)) return false;
+
+    for (int r = 0; r < 8; r++)
+        for (int c = 0; c < 8; c++)
+            board[r][c] = loadedBoard[r][c];
+
+    player = loadedPlayer;
+    quietMoves = loadedQuietMoves;
+    return true;
+}
+
+void restoreTurn(char savedBoard[8][8], char savedPlayer, int savedQuietMoves) {
+    for (int r = 0; r < 8; r++) {
+        for (int c = 0; c < 8; c++) {
+            board[r][c] = savedBoard[r][c];
+        }
+    }
+    player = savedPlayer;
+    quietMoves = savedQuietMoves;
+}
+
+bool parseSquare(const string &square, int &r, int &c) {
+    if (square.length() != 2) return false;
+    char file = (char)tolower((unsigned char)square[0]);
+    if (square[1] < '1' || square[1] > '8') return false;
+    if (file < 'a' || file > 'h') return false;
+
+    int rank = square[1] - '0';
+    if (!isValidSquare(file, rank) || !isDarkSquare(file, rank)) return false;
+    convertSquare(file, rank, r, c);
+    return true;
+}
+
+void showHelp() {
+    cout << "\nCHECKERS RULES\n"
+         << "1. Black (b) moves first; white (w) moves second.\n"
+         << "2. Enter a move as two squares, for example: b6 c5\n"
+         << "3. Men move one diagonal square forward.\n"
+         << "4. Kings (B and W) move diagonally in either direction.\n"
+         << "5. Captures are compulsory. Enter the complete jump chain on one line,\n"
+         << "   for example: b6 d4 f2.\n"
+         << "6. A piece reaching the far row becomes a king and its turn ends.\n"
+         << "7. Commands during your turn: save, undo, resign, quit.\n"
+         << "8. A player wins if the opponent has no pieces or no legal move.\n"
+         << "9. A draw occurs after 40 moves by each side with no capture and\n"
+         << "   no man movement (80 qualifying half-moves).\n\n";
+}
+
+
+
+void clearInputLine() {
+    cin.clear();
+    cin.ignore(10000, '\n');
+}
 
 int main() {
 
