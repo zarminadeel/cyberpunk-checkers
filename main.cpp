@@ -49,7 +49,11 @@ bool loadGame(const string &fileName);
 void restoreTurn(char savedBoard[8][8], char savedPlayer, int savedQuietMoves);
 bool parseSquare(const string &square, int &r, int &c);
 void showHelp();
+bool playHumanTurn();
+void playComputerTurn();
+void startGame(bool versusComputer);
 void clearInputLine();
+
 
 int turn = 1; // first turn for player1 has black moves
 void initboard() {
@@ -537,7 +541,305 @@ void showHelp() {
          << "   no man movement (80 qualifying half-moves).\n\n";
 }
 
+bool playHumanTurn() {
+    Move captures[64];
+    int captureCount = findCaptures(player, captures);
 
+    if (captureCount > 0) {
+        cout << "\nMandatory capture! Available captures:\n";
+        displayCaptures(captures, captureCount);
+    }
+
+    cout << "\nEnter move path (example: b6 c5), or save / resign / quit:\n> ";
+    string line;
+    getline(cin, line);
+    if (line.empty()) return false;
+
+    string lowerLine = line;
+    for (size_t i = 0; i < lowerLine.size(); i++)
+        lowerLine[i] = (char)tolower((unsigned char)lowerLine[i]);
+
+    if (lowerLine == "quit") {
+        returnToMenu = true;
+        return false;
+    }
+    if (lowerLine == "save") {
+        cout << (saveGame("checkers_save.txt")
+                 ? "Game saved to checkers_save.txt.\n"
+                 : "Could not save the game.\n");
+        return false;
+    }
+    if (lowerLine == "resign") {
+        resignationWinner = (player == 'b') ? 'w' : 'b';
+        resigned = true;
+        return false;
+    }
+
+    // Read up to 13 squares (enough for a complete capture chain).
+    string path[13];
+    int rows[13], cols[13];
+    int pathCount = 0;
+    int position = 0;
+
+    while (position < (int)line.length()) {
+        while (position < (int)line.length() &&
+               (line[position] == ' ' || line[position] == '\t')) {
+            position++;
+        }
+        if (position >= (int)line.length()) break;
+
+        int start = position;
+        while (position < (int)line.length() &&
+               line[position] != ' ' && line[position] != '\t') {
+            position++;
+        }
+
+        if (pathCount >= 13) {
+            cout << "Too many squares in one move.\n";
+            return false;
+        }
+        path[pathCount] = line.substr(start, position - start);
+        pathCount++;
+    }
+
+    if (pathCount < 2) {
+        cout << "Enter at least a starting square and destination.\n";
+        return false;
+    }
+
+    for (int i = 0; i < pathCount; i++) {
+        if (!parseSquare(path[i], rows[i], cols[i])) {
+            cout << "Invalid square: " << path[i] << ". Use dark squares a1-h8.\n";
+            return false;
+        }
+    }
+
+    if (!isPieceOfPlayer(board[rows[0]][cols[0]], player)) {
+        cout << "The starting square does not contain your piece.\n";
+        return false;
+    }
+
+    bool firstIsCapture = (abs(rows[1] - rows[0]) == 2);
+    if (captureCount > 0) {
+        if (!firstIsCapture ||
+            !isMandatoryCapture(captures, captureCount,
+                                rows[0], cols[0], rows[1], cols[1])) {
+            cout << "You must make one of the listed captures.\n";
+            return false;
+        }
+    }
+
+    if (firstIsCapture && pathCount < 3) {
+        // A second jump may not be required; checked after the first capture.
+    } else if (!firstIsCapture && pathCount != 2) {
+        cout << "A normal move contains exactly two squares.\n";
+        return false;
+    }
+
+    char savedBoard[8][8];
+    for (int r = 0; r < 8; r++) {
+        for (int c = 0; c < 8; c++) {
+            savedBoard[r][c] = board[r][c];
+        }
+    }
+    char savedPlayer = player;
+    int savedQuietMoves = quietMoves;
+
+    bool madeCapture = false;
+    bool movedMan = (board[rows[0]][cols[0]] == 'b' ||
+                     board[rows[0]][cols[0]] == 'w');
+    int currentRow = rows[0], currentCol = cols[0];
+
+    for (int i = 1; i < pathCount; i++) {
+        int nextRow = rows[i], nextCol = cols[i];
+        bool thisIsCapture = (abs(nextRow - currentRow) == 2);
+
+        if (i == 1 && captureCount > 0 && !thisIsCapture) {
+            cout << "A capture is compulsory.\n";
+            restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+            return false;
+        }
+        if (!movePiece(currentRow, currentCol, nextRow, nextCol, player)) {
+            cout << "Illegal move in the path: " << path[i - 1]
+                 << " -> " << path[i] << ". Entire turn cancelled.\n";
+            restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+            return false;
+        }
+
+        if (thisIsCapture) madeCapture = true;
+        currentRow = nextRow;
+        currentCol = nextCol;
+
+        // Promotion ends the turn immediately.
+        char movedPiece = board[currentRow][currentCol];
+        bool justPromoted = movedMan && isPromotionMove(
+            (player == 'b') ? 'b' : 'w', currentRow) &&
+            (movedPiece == 'B' || movedPiece == 'W') &&
+            i < pathCount - 1;
+
+        if (justPromoted) {
+            cout << "Promotion ends the turn; remove extra squares from the path.\n";
+            restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+            return false;
+        }
+
+        if (madeCapture) {
+            Move nextCaptures[64];
+            int nextCount = findCaptures(player, nextCaptures);
+            bool canContinue = false;
+            for (int j = 0; j < nextCount; j++) {
+                if (nextCaptures[j].fromRow == currentRow &&
+                    nextCaptures[j].fromCol == currentCol) canContinue = true;
+            }
+
+            if (canContinue && i == pathCount - 1) {
+                cout << "You must complete the multi-jump. Another capture is available from "
+                     << squareName(currentRow, currentCol) << ".\n";
+                restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+                return false;
+            }
+            if (canContinue && i < pathCount - 1) {
+                bool nextPairIsCapture =
+                    abs(rows[i + 1] - currentRow) == 2 &&
+                    abs(cols[i + 1] - currentCol) == 2;
+                if (!nextPairIsCapture) {
+                    cout << "The next part of the chain must also be a capture.\n";
+                    restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+                    return false;
+                }
+            }
+            if (!canContinue && i < pathCount - 1) {
+                cout << "No further capture is available; remove extra squares.\n";
+                restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+                return false;
+            }
+        } else if (i < pathCount - 1) {
+            cout << "A normal move cannot contain a chain.\n";
+            restoreTurn(savedBoard, savedPlayer, savedQuietMoves);
+            return false;
+        }
+    }
+
+    if (madeCapture || movedMan) quietMoves = 0;
+    else quietMoves++;
+
+    player = (player == 'b') ? 'w' : 'b';
+    cout << "Move completed.\n";
+    return true;
+}
+
+void playComputerTurn() {
+    Move captures[64];
+    int captureCount = findCaptures(player, captures);
+
+    if (captureCount > 0) {
+        Move chosen = captures[0];
+        int r = chosen.fromRow, c = chosen.fromCol;
+        bool captured = false;
+        bool movedMan = (board[r][c] == 'b' || board[r][c] == 'w');
+
+        while (true) {
+            Move available[64];
+            int availableCount = findCaptures(player, available);
+            bool found = false;
+            Move next;
+
+            for (int i = 0; i < availableCount; i++) {
+                if (available[i].fromRow == r && available[i].fromCol == c) {
+                    next = available[i];
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) break;
+
+            movePiece(r, c, next.toRow, next.toCol, player);
+            r = next.toRow;
+            c = next.toCol;
+            captured = true;
+
+            char p = board[r][c];
+            if (isPromotionMove((player == 'b') ? 'b' : 'w', r) &&
+                (p == 'B' || p == 'W')) break;
+        }
+
+        if (captured || movedMan) quietMoves = 0;
+        cout << "Computer captures: " << squareName(chosen.fromRow, chosen.fromCol)
+             << " to " << squareName(r, c) << "\n";
+    } else {
+        int directions[4][2] = {{-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+        bool moved = false;
+        for (int r = 0; r < 8 && !moved; r++) {
+            for (int c = 0; c < 8 && !moved; c++) {
+                char p = board[r][c];
+                if (!isPieceOfPlayer(p, player)) continue;
+                bool king = (p == 'B' || p == 'W');
+                for (int d = 0; d < 4 && !moved; d++) {
+                    int dr = directions[d][0], dc = directions[d][1];
+                    if (!king) {
+                        if (player == 'b' && dr != -1) continue;
+                        if (player == 'w' && dr != 1) continue;
+                    }
+                    int nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 &&
+                        board[nr][nc] == '.') {
+                        bool wasMan = (p == 'b' || p == 'w');
+                        movePiece(r, c, nr, nc, player);
+                        if (wasMan) quietMoves = 0;
+                        else quietMoves++;
+                        cout << "Computer moves " << squareName(r, c)
+                             << " to " << squareName(nr, nc) << "\n";
+                        moved = true;
+                    }
+                }
+            }
+        }
+    }
+    player = (player == 'b') ? 'w' : 'b';
+}
+
+void startGame(bool versusComputer) {
+    bool gameRunning = true;
+    char winner = ' ';
+    returnToMenu = false;
+    resigned = false;
+    resignationWinner = ' ';
+
+    while (gameRunning) {
+        printboard();
+        displayPieceCount(board);
+
+        if (isGameOver(winner)) {
+            cout << "\nPlayer " << ((winner == 'b') ? "1 (Black)" : "2 (White)")
+                 << " wins!\n";
+            break;
+        }
+        if (quietMoves >= 80) {
+            cout << "\nThe game is a draw: 40 moves by each side without a capture "<< "or a man moving. :|\n";
+            break;
+        }
+
+        cout << "\nPlayer " << ((player == 'b') ? "1 (Black)" : "2 (White)")
+             << "'s turn.\n";
+
+        if (versusComputer && player == 'w') {
+            playComputerTurn();
+            continue;
+        }
+
+        if (!playHumanTurn()) {
+            if (resigned) {
+                cout << "Player "
+                     << ((resignationWinner == 'b') ? "1 (Black)" : "2 (White)")
+                     << " wins by resignation. yayyy! \n";
+                gameRunning = false;
+            } else if (returnToMenu || cin.eof()) {
+                gameRunning = false;
+            }
+            // Save, undo, and invalid input simply leave the same turn active.
+        }
+    }
+}
 
 void clearInputLine() {
     cin.clear();
@@ -550,171 +852,62 @@ int main() {
     bool exitProgram = false;
 
     do {
-
         cout << "\n============================\n";
         cout << "       CHECKERS GAME\n";
         cout << "===============================\n";
 
-        cout << "\n1. Play Game";
-        cout << "\n2. How to Play";
-        cout << "\n3. Quit";
-
+        cout << "1. Two players\n";
+        cout << "2. Play against computer\n";
+        cout << "3. Load saved game (two players)\n";
+        cout << "4. How to play\n";
+        cout << "5. Quit\n";
         cout << "\n\nEnter your choice: ";
         cin >> choice;
 
+        if (!(cin >> choice)) {
+            if (cin.eof()) {
+                cout << "\nInput ended. Exiting Checkers. byeeee!\n";
+                break;
+            }
+
+            cout << "Please enter a number from 1 to 5. :0\n";
+            clearInputLine();
+            continue;
+        }
+        clearInputLine();
         switch (choice) {
 
-            // CASE 1: PLAY GAME
             case 1: {
-
                 initboard();
-
-                player = 'b';
-
-                bool gameRunning = true;
-                char winner;
-
-                while (gameRunning) {
-
-                    printboard();
-                    displayPieceCount(board);
-
-                    // Check if game is over
-                    if (isGameOver(winner)) {
-
-                        cout << "\nPlayer ";
-
-                        if (winner == 'b')
-                            cout << "1 (Black)";
-                        else
-                            cout << "2 (White)";
-
-                        cout << " wins!\n";
-
-                        break;
-                    }
-
-                    // Display current player
-                    cout << "\nPlayer ";
-
-                    if (player == 'b')
-                        cout << "1 (Black)";
-                    else
-                        cout << "2 (White)";
-
-                    cout << "'s turn\n";
-
-
-                    // Find available captures
-                    Move captures[64];
-
-                    int captureCount =
-                        findCaptures(player, captures);
-
-                    if (captureCount > 0) {
-
-                        cout << "\nMandatory capture!\n";
-
-                        displayCaptures(captures, captureCount);
-                    }
-
-
-                    // Get input
-                    string from, to;
-                    cout << "\nEnter position of piece (example: d4): ";
-                    cin >> from;
-
-                    if (from == "quit") {
-                        gameRunning = false;
-                        break;
-                    }
-                    cout << "Enter destination (example: e5): ";
-                    cin >> to;
-                    // Validate input length
-                    if (from.length() != 2 || to.length() != 2) {
-                        cout << "\nInvalid input format!\n";
-                        continue;
-                    }
-
-                    char fromX = from[0];
-                    char toX = to[0];
-
-                    int fromY = from[1] - '0';
-                    int toY = to[1] - '0';
-                    // Validate squares
-                    if (!isValidSquare(fromX, fromY) ||
-                        !isValidSquare(toX, toY)) {
-
-                        cout << "\nInvalid square!\n";
-                        continue;
-                    }
-                    // Check dark squares
-                    if (!isDarkSquare(fromX, fromY) ||
-                        !isDarkSquare(toX, toY)) {
-
-                        cout << "\nYou can only use dark squares!\n";
-                        continue;
-                    }
-                    // Check ownership
-                    if (!isOwnPiece(fromX, fromY, player)) {
-                        cout << "\nYou cannot move this piece!\n";
-                        continue;
-                    }
-                    // Convert coordinates
-                    int fromRow, fromCol;
-                    int toRow, toCol;
-                    convertSquare(fromX, fromY,fromRow, fromCol);
-
-                    convertSquare(toX, toY,toRow, toCol);
-
-
-                    // Check mandatory capture
-                    if (captureCount > 0) {
-
-                        if (!isMandatoryCapture(captures,captureCount, fromRow, fromCol, toRow, toCol)) {
-
-                            cout << "\nYou must capture!\n";
-                            continue;
-                        }
-                    }
-                    // Perform move
-                    if (movePiece(fromRow, fromCol,toRow, toCol, player)) {
-
-                        cout << "\nMove successful!\n";
-                        if (player == 'b') // turn switching
-                            player = 'w';
-                        else
-                            player = 'b';
-                    }
-                    else {
-                        cout << "\nInvalid move! Try again.\n";
-                    }
-                }
+                startGame(false);
                 break;
             }
             case 2: {
-                cout << "\n========== HOW TO PLAY ==========\n";
-                cout << "\n1. This is a two-player game.";
-                cout << "\n2. Player 1 uses black pieces (b).";
-                cout << "\n3. Player 2 uses white pieces (w).";
-                cout << "\n4. Black moves towards increasing numbers.";
-                cout << "\n5. White moves towards decreasing numbers.";
-                cout << "\n6. Pieces move one square diagonally.";
-                cout << "\n7. Capture by jumping over an opponent.";
-                cout << "\n8. Captures are mandatory when available.";
-                cout << "\n9. Enter positions using coordinates.";
-                cout << "\n   Example: d4";
-                cout << "\n10. Type quit during a game to return to menu.";
-                cout << "\n\n=================================\n";
+                initboard();
+                startGame(true);
                 break;
             }
             case 3: {
-                cout << "\nThank you for playing Checkers!\n";
-                exitProgram = true;
+                if (loadGame("checkers_save.txt")) {
+                    cout << "Game loaded successfully. : ))\n";
+                    startGame(false);
+                } else {
+                    cout << "Could not load a valid game from checkers_save.txt. :((\n";
+                }
                 break;
             }
+            case 4: {
+                showHelp();
+                break;
+            }
+            case 5: {
+                cout << "Thank you for playing Checkers!\n";
+                exitProgram = true;
+                break;
+
+            }
             default: {
-                cout << "\nInvalid choice! Select 1, 2 or 3.\n";
+                cout << "\nInvalid choice! Select the above choicees.\n";
                 break;
             }
         }
