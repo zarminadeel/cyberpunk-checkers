@@ -93,9 +93,9 @@ void printboard() {
     }
     cout<<endl;
     for (int r=0; r<row; r++) {
-        cout<<r<<"|";
-        for (int c=col; c > 0; c++) {
-            cout<<board[r][c]<<" ";
+        cout << (8 - r) << "|";
+        for (int c = 0; c < col; c++) {
+            cout << board[r][c] << " ";
         }
         cout<<endl;
     }
@@ -118,14 +118,9 @@ void displayPieceCount(char brd[][8]) {
 }
 // in all function parameters 'x' is row and 'y' is col.
 bool isDarkSquare(char x, int y) {
-    int indexX = x - 'a';
-    int indexY = y - 1;
-
-    if ((indexX + indexY) % 2 == 1) {
-        return true;
-    }
-
-    return false;
+    int r = 8 - y;
+    int c = x - 'a';
+    return ((r + c) % 2 == 1);
 }
 
 bool isValidSquare(char x, int y) {
@@ -136,31 +131,8 @@ bool isValidSquare(char x, int y) {
 }
 
 void convertSquare(char x, int y, int &indexX, int &indexY) {
-    indexY = y - 1;
-    if (x == 'a') {
-        indexX = 0;
-    }
-    if (x == 'b') {
-        indexX = 1;
-    }
-    if (x == 'c') {
-        indexX = 2;
-    }
-    if (x == 'd') {
-        indexX = 3;
-    }
-    if (x == 'e') {
-        indexX = 4;
-    }
-    if (x == 'f') {
-        indexX = 5;
-    }
-    if (x == 'g') {
-        indexX = 6;
-    }
-    if (x == 'h') {
-        indexX = 7;
-    }
+    indexX = 8 - y;
+    indexY = x - 'a';
 }
 bool isPieceOfPlayer(char piece, char currentPlayer) {
     if (currentPlayer == 'b') return piece == 'b' || piece == 'B';
@@ -190,14 +162,14 @@ int findCaptures(char currentPlayer, Move captures[]) {
 
     if (currentPlayer == 'b')
     {
-        direction = 1;
+        direction = -1;
         opponent = 'w';
         opponentKing = 'W';
         currentKing = 'B';
     }
     else
     {
-        direction = -1;
+        direction = 1;
         opponent = 'b';
         opponentKing = 'B';
         currentKing = 'W';
@@ -383,7 +355,7 @@ int countPieces(char currentPlayer) {
     int count = 0;
     for (int r = 0; r < row; r++) {
         for (int c = 0; c < col; c++) {
-            if (board[r][c] == currentPlayer) {
+            if (isPieceOfPlayer(board[r][c], currentPlayer)) {
                 count++;
             }
         }
@@ -535,7 +507,7 @@ void showHelp() {
          << "5. Captures are compulsory. Enter the complete jump chain on one line,\n"
          << "   for example: b6 d4 f2.\n"
          << "6. A piece reaching the far row becomes a king and its turn ends.\n"
-         << "7. Commands during your turn: save, undo, resign, quit.\n"
+         << "7. Commands during your turn: save, resign, quit.\n"
          << "8. A player wins if the opponent has no pieces or no legal move.\n"
          << "9. A draw occurs after 40 moves by each side with no capture and\n"
          << "   no man movement (80 qualifying half-moves).\n\n";
@@ -550,7 +522,7 @@ bool playHumanTurn() {
         displayCaptures(captures, captureCount);
     }
 
-    cout << "\nEnter move path (example: b6 c5), or save / resign / quit:\n> ";
+    cout << "\nEnter move path (example: b6 c5), or save / resign / quit: ";
     string line;
     getline(cin, line);
     if (line.empty()) return false;
@@ -862,7 +834,6 @@ int main() {
         cout << "4. How to play\n";
         cout << "5. Quit\n";
         cout << "\n\nEnter your choice: ";
-        cin >> choice;
 
         if (!(cin >> choice)) {
             if (cin.eof()) {
