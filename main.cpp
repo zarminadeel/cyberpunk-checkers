@@ -725,7 +725,6 @@ void playComputerTurn() {
             r = next.toRow;
             c = next.toCol;
             captured = true;
-
             char p = board[r][c];
             if (isPromotionMove((player == 'b') ? 'b' : 'w', r) &&
                 (p == 'B' || p == 'W')) break;
